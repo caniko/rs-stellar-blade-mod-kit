@@ -208,12 +208,12 @@ sqlite3 '/data/nvme0/can/games/steamapps/steamapps/common/StellarBlade/SB/Binari
   'select count(*) from scan_runs; select count(*) from candidates; select count(*) from exports;'
 ```
 
-To verify a specific launch without conflating historical rows, query the newest `scan_runs` row and filter `candidates` and `exports` by its `scan_id`:
+To verify a specific launch without conflating historical rows, inspect the newest `scan_runs` row, confirm `started_at_utc` matches the launch, and substitute its numeric `id` (or query the latest `id` directly) for `candidates` and `exports`:
 
 ```sql
-select id, started_at from scan_runs order by id desc limit 1;
-select count(*) from candidates where scan_id = <latest_id>;
-select count(*) from exports where scan_id = <latest_id>;
+select id, started_at_utc from scan_runs order by id desc limit 1;
+select count(*) from candidates where scan_id = (select max(id) from scan_runs);
+select count(*) from exports where scan_id = (select max(id) from scan_runs);
 ```
 
 ## Safety
