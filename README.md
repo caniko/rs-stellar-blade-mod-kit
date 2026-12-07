@@ -93,13 +93,13 @@ Enable the mod with:
 StellarBladeBouldyRecon : 1
 ```
 
-Place this line before UE4SS's built-in keybind section in `SB/Binaries/Win64/Mods/mods.txt` if load order matters. The UE4SS installer and runtime exporter preserve an existing `Mods/mods.txt` and add the line only when missing; the runtime exporter also writes a top-level `mods.txt` for legacy compatibility with older local experiments.
+Place this line before UE4SS's built-in keybind section in `SB/Binaries/Win64/Mods/mods.txt` if load order matters. Both the UE4SS installer and runtime exporter preserve unrelated lines in an existing `Mods/mods.txt` and replace any existing `StellarBladeBouldyRecon` entry with `StellarBladeBouldyRecon : 1` before the built-in keybind section (or append it if that section is absent); the runtime exporter also writes a top-level `mods.txt` for legacy compatibility with older local experiments.
 
 The vendored Bouldy flake pins UE4SS. Its default installer uses the stable UE4SS v3.0.1 archive; Bouldy also pins the zDEV archive for later debugging and reflection.
 
 ## Reconnaissance Output
 
-At initialization, the mod requests discovery candidates for combat terms such as parry, dodge, evade, guard, damage, hit reaction, stagger, lock-on, enemy combatants, input windows, and attack intent, exporting matches on the `stellar_blade.combat_recon` channel as stable JSON-style records:
+At initialization, the Rust mod requests discovery candidates for combat terms such as parry, dodge, evade, guard, damage, hit reaction, stagger, lock-on, enemy combatants, input windows, and attack intent, and exports matches on the `stellar_blade.combat_recon` channel as stable JSON-style records when a discovery backend supplies them (the bundled C++ UE4SS adapter does not yet enumerate live Unreal objects):
 
 ```json
 {"schema_version":2,"kind":4,"name":"ExampleParryWindow","path":"/Script/Example","owner":"ExampleOwner","flags":0,"chunk_index":12,"object_index":3456}
@@ -186,7 +186,7 @@ nix run .#compare-skilltable -- \
   --out local/stellarblade/recon/first-pass/analysis/skilltable-compare.md
 ```
 
-`probe-pak` lists entries by default and extracts only when `--extract-to` is supplied; extraction currently requires uncompressed, unencrypted entries from the parsed pak index. The cooked asset probe validates the `SkillTable.uasset/.uexp` package summary, name map, imports, exports, and row name candidates, without decoding arbitrary DataTable property values yet.
+`probe-pak` lists entries by default and extracts only when `--extract-to` is supplied; extraction currently requires uncompressed, unencrypted entries from the parsed pak index. The cooked asset probe parses the `SkillTable.uasset/.uexp` package summary, name map, imports, and exports, and reports possible row names without validating DataTable rows or decoding their property values.
 
 Package listing backends:
 
@@ -201,7 +201,7 @@ Runtime symbol capture requires a UE4SS-compatible Bouldy V3 shim deployed in:
 SB/Binaries/Win64/
 ```
 
-After a game run, verify recorded reconnaissance data:
+After a game run with a working discovery backend, verify recorded reconnaissance data:
 
 ```bash
 sqlite3 '/data/nvme0/can/games/steamapps/steamapps/common/StellarBlade/SB/Binaries/Win64/Mods/StellarBladeBouldyRecon/data/recon.sqlite3' \
