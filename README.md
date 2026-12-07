@@ -6,7 +6,7 @@
 
 <!-- simit:badges:end -->
 
-Bouldy-based reconnaissance modkit for Stellar Blade PC. The first version discovers combat-related Unreal symbols through a generic Bouldy discovery API and exports candidate records for later analysis.
+Bouldy-based reconnaissance modkit for Stellar Blade PC.
 
 It does not patch gameplay, register Stellar Blade-specific hooks, ship generated SDKs, include extracted game assets, bypass anti-cheat, or support online-play modification.
 
