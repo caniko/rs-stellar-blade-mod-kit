@@ -107,7 +107,11 @@ At initialization, the Rust mod requests discovery candidates for combat terms s
 
 This output is evidence for future hook design; the example above does not mean that symbol exists in Stellar Blade.
 
-At startup, the C++ adapter creates the SQLite database and inserts a `scan_runs` row, and—when a discovery backend supplies candidates—writes raw scan candidates and Rust-filtered exports to (the bundled adapter's collector currently returns an empty list, so it produces no live candidates or exports):
+When a compatible loader calls `Startup()`, the C++ adapter opens
+`recon.sqlite3` and inserts a `scan_runs` row (the exported DLL lacks the
+`start_mod`/`uninstall_mod` lifecycle entry points required by stock UE4SS
+v3.0.1, so installing and exporting it alone won't create the database, and its
+collector does not yet enumerate live objects):
 
 ```text
 Mods/StellarBladeBouldyRecon/data/recon.sqlite3
@@ -138,7 +142,7 @@ Local game root used below:
 
 The current install stores Io Store-style content under `SB/Content/Paks`. Keep package inventories, extracted assets, dumps, SDKs, `.usmap` files, and all generated game data local and untracked.
 
-The flake apps are local-workspace wrappers around `nix develop --command cargo run`; run them from a repository checkout where `vendor/bouldy` is present. Reproduce the current offline first pass:
+The offline recon apps below are local-workspace wrappers around `nix develop --command cargo run`; run them from a repository checkout where `vendor/bouldy` is present. Reproduce the current offline first pass:
 
 ```bash
 nix run .#offline-recon -- \
@@ -208,12 +212,14 @@ sqlite3 '/data/nvme0/can/games/steamapps/steamapps/common/StellarBlade/SB/Binari
   'select count(*) from scan_runs; select count(*) from candidates; select count(*) from exports;'
 ```
 
-To verify a specific launch without conflating historical rows, inspect the newest `scan_runs` row, confirm `started_at_utc` matches the launch, and substitute its numeric `id` (or query the latest `id` directly) for `candidates` and `exports`:
+To verify a specific launch without conflating historical rows, query the newest `scan_runs` row and its counts in a single statement, and confirm that the returned `started_at_utc` matches the launch:
 
 ```sql
-select id, started_at_utc from scan_runs order by id desc limit 1;
-select count(*) from candidates where scan_id = (select max(id) from scan_runs);
-select count(*) from exports where scan_id = (select max(id) from scan_runs);
+select s.id, s.started_at_utc,
+       (select count(*) from candidates where scan_id = s.id) as candidate_count,
+       (select count(*) from exports where scan_id = s.id) as export_count
+from scan_runs as s
+order by s.id desc limit 1;
 ```
 
 ## Safety
