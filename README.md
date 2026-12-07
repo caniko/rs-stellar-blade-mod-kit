@@ -107,7 +107,7 @@ At initialization, the Rust mod requests discovery candidates for combat terms s
 
 This output is evidence for future hook design; the example above does not mean that symbol exists in Stellar Blade.
 
-The C++ adapter writes raw scan candidates and Rust-filtered exports to:
+At startup, the C++ adapter creates the SQLite database and inserts a `scan_runs` row, and—when a discovery backend supplies candidates—writes raw scan candidates and Rust-filtered exports to (the bundled adapter's collector currently returns an empty list, so it produces no live candidates or exports):
 
 ```text
 Mods/StellarBladeBouldyRecon/data/recon.sqlite3
@@ -191,7 +191,7 @@ nix run .#compare-skilltable -- \
 Package listing backends:
 
 - `.pak`: `probe-pak` (for the current disabled local mod example).
-- `.utoc`/`.ucas`: `list-iostore` via the pinned `retoc` app; `extract-iostore` handles targeted single-entry extraction.
+- `.utoc`/`.ucas`: `list-iostore` via the pinned `retoc` app; `extract-iostore` handles targeted single-entry extraction (currently limited to `ExportBundleData` chunks; other chunk types are rejected).
 
 Do not substitute visible-string hits for authoritative base-game package listings. Check the generated `iostore-list.jsonl` before claiming ownership of base-game packages such as `/Game/Local/Data/SkillTable`. `extract-iostore` extracts only requested paths present in that allowlist, verifies the extracted byte count, and writes a local manifest. Io Store `ExportBundleData` chunks are not treated as legacy `.uasset/.uexp` packages; use `scan-asset-strings` for conservative string evidence until a validated Zen package/DataTable parser is added.
 
@@ -201,11 +201,19 @@ Runtime symbol capture requires a UE4SS-compatible Bouldy V3 shim deployed in:
 SB/Binaries/Win64/
 ```
 
-After a game run with a working discovery backend, verify recorded reconnaissance data:
+After a game run with a working discovery backend, inspect the cumulative lifetime totals across all recorded runs in `recon.sqlite3`:
 
 ```bash
 sqlite3 '/data/nvme0/can/games/steamapps/steamapps/common/StellarBlade/SB/Binaries/Win64/Mods/StellarBladeBouldyRecon/data/recon.sqlite3' \
   'select count(*) from scan_runs; select count(*) from candidates; select count(*) from exports;'
+```
+
+To verify a specific launch without conflating historical rows, query the newest `scan_runs` row and filter `candidates` and `exports` by its `scan_id`:
+
+```sql
+select id, started_at from scan_runs order by id desc limit 1;
+select count(*) from candidates where scan_id = <latest_id>;
+select count(*) from exports where scan_id = <latest_id>;
 ```
 
 ## Safety
